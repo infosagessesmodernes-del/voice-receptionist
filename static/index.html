@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Voice receptionist demo</title>
+<style>
+  :root {
+    --bg: #0f1113;
+    --panel: #16191c;
+    --line: #2a2f34;
+    --text: #d8dde2;
+    --dim: #8b949e;
+    --accent: #7aa2c4;
+    --warn: #c9a227;
+    --ok: #6fa06f;
+    --err: #b06a6a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--line);
+  }
+  header h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .02em; }
+  header p { margin: 3px 0 0; color: var(--dim); font-size: 12px; }
+  .banner {
+    padding: 9px 20px;
+    font-size: 12.5px;
+    border-bottom: 1px solid var(--line);
+  }
+  .banner.scripted { background: #2b2410; color: #e2c86a; }
+  .banner.llm { background: #14211a; color: #8fbf8f; }
+  .banner.telephony { background: #101820; color: #8fa9bf; }
+  main {
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    gap: 1px;
+    background: var(--line);
+    min-height: calc(100vh - 118px);
+  }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .col { background: var(--bg); padding: 16px 20px; }
+  .col h2 {
+    font-size: 11px; text-transform: uppercase; letter-spacing: .08em;
+    color: var(--dim); margin: 0 0 10px; font-weight: 600;
+  }
+  #transcript {
+    min-height: 320px; max-height: 58vh; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px;
+  }
+  .turn { max-width: 82%; padding: 8px 11px; border-radius: 4px; white-space: pre-wrap; }
+  .turn.caller { align-self: flex-end; background: #1d2933; }
+  .turn.agent { align-self: flex-start; background: var(--panel); border: 1px solid var(--line); }
+  .turn.system { align-self: stretch; max-width: 100%; background: transparent;
+                 color: var(--dim); font-size: 12px; padding: 2px 0; }
+  .turn.error { align-self: stretch; max-width: 100%; background: #241618;
+                border: 1px solid var(--err); color: #e0a5a5; font-size: 12.5px; }
+  .turn .who { display: block; font-size: 10px; letter-spacing: .07em;
+               text-transform: uppercase; color: var(--dim); margin-bottom: 3px; }
+  .turn.agent pre { margin: 0; font-size: 11.5px; white-space: pre-wrap; }
+  form { display: flex; gap: 8px; }
+  input[type=text] {
+    flex: 1; background: var(--panel); border: 1px solid var(--line);
+    color: var(--text); padding: 9px 11px; border-radius: 4px; font-size: 14px;
+  }
+  input[type=text]:focus { outline: 1px solid var(--accent); }
+  button {
+    background: var(--panel); border: 1px solid var(--line); color: var(--text);
+    padding: 9px 13px; border-radius: 4px; cursor: pointer; font-size: 13px;
+  }
+  button:hover { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.rec { background: #3a1d1d; border-color: var(--err); color: #ecc; }
+  .row { display: flex; gap: 8px; align-items: center; margin-top: 9px;
+         flex-wrap: wrap; font-size: 12px; color: var(--dim); }
+  .trace { font-family: ui-monospace, Menlo, monospace; font-size: 11px; }
+  .call {
+    border: 1px solid var(--line); border-left: 2px solid var(--accent);
+    background: var(--panel); border-radius: 3px; padding: 7px 9px; margin-bottom: 7px;
+  }
+  .call .name { color: var(--accent); }
+  .call .ok { color: var(--ok); }
+  .call .no { color: var(--err); }
+  .call pre { margin: 4px 0 0; white-space: pre-wrap; word-break: break-word; color: var(--dim); }
+  table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+  th { color: var(--dim); font-weight: 500; font-size: 10px;
+       text-transform: uppercase; letter-spacing: .06em; }
+  td.cancelled { color: var(--dim); text-decoration: line-through; }
+  .empty { color: var(--dim); font-size: 12px; padding: 6px 0; }
+  code { background: var(--panel); padding: 1px 4px; border-radius: 3px; font-size: 11.5px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1 id="biz">Voice receptionist demo</h1>
+  <p id="sub">loading…</p>
+</header>
+
+<div class="banner telephony">
+  <strong>No telephony here.</strong> This page uses the browser's Web Speech API
+  (mic in, speech synthesis out). Production swaps this browser layer for
+  Vapi / Retell + Twilio. The agent and booking layers below the line are unchanged.
+</div>
+<div class="banner" id="mode-banner">checking mode…</div>
+
+<main>
+  <section class="col">
+    <h2>Call</h2>
+    <div id="transcript"></div>
+    <form id="composer" autocomplete="off">
+      <button type="button" id="mic" title="Hold a conversation by voice">Speak</button>
+      <input type="text" id="text" placeholder="Type here, or press Speak" />
+      <button type="submit" id="send">Send</button>
+    </form>
+    <div class="row">
+      <label><input type="checkbox" id="tts" checked /> speak replies aloud</label>
+      <span id="speech-support"></span>
+      <button type="button" id="reset">Reset conversation</button>
+    </div>
+  </section>
+
+  <section class="col">
+    <h2>Tools the model called this turn</h2>
+    <div id="trace" class="trace"><div class="empty">Nothing yet.</div></div>
+    <h2 style="margin-top:20px">Calendar (live SQLite)</h2>
+    <div id="calendar"><div class="empty">No bookings yet.</div></div>
+    <h2 style="margin-top:20px">Messages for staff</h2>
+    <div id="messages"><div class="empty">None.</div></div>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  var SESSION = "s-" + Math.random().toString(36).slice(2, 10);
+  var state = null;
+  var busy = false;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var transcript = $("transcript");
+
+  // ---------- transcript ----------
+
+  function addTurn(who, text, cls) {
+    var el = document.createElement("div");
+    el.className = "turn " + (cls || who);
+    if (cls !== "system") {
+      var label = document.createElement("span");
+      label.className = "who";
+      label.textContent = who;
+      el.appendChild(label);
+    }
+    var body = document.createElement("div");
+    body.textContent = text;
+    el.appendChild(body);
+    transcript.appendChild(el);
+    transcript.scrollTop = transcript.scrollHeight;
+    return el;
+  }
+
+  // ---------- speech out ----------
+
+  // Language for the mic and the voice comes from business.json, so a
+  // re-skin to a French clinic changes it without touching this file.
+  function speechLang() {
+    return (state && state.business && state.business.speech_lang) || "en-US";
+  }
+
+  function speak(text) {
+    if (!$("tts").checked) { return; }
+    if (!("speechSynthesis" in window)) { return; }
+    window.speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(text);
+    u.rate = 1.05;
+    u.lang = speechLang();
+    window.speechSynthesis.speak(u);
+  }
+
+  // ---------- speech in ----------
+
+  var Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var recognizer = null;
+  var listening = false;
+
+  function setupMic() {
+    var note = $("speech-support");
+    if (!Recognition) {
+      $("mic").disabled = true;
+      $("mic").title = "This browser has no Web Speech recognition";
+      note.textContent = "mic unavailable in this browser — use Chrome, or type";
+      return;
+    }
+    note.textContent = "mic: Web Speech API (Chrome)";
+    recognizer = new Recognition();
+    recognizer.continuous = false;
+    recognizer.interimResults = false;
+    recognizer.maxAlternatives = 1;
+
+    recognizer.onstart = function () {
+      listening = true;
+      $("mic").textContent = "Listening…";
+      $("mic").classList.add("rec");
+    };
+    recognizer.onend = function () {
+      listening = false;
+      $("mic").textContent = "Speak";
+      $("mic").classList.remove("rec");
+    };
+    recognizer.onerror = function (e) {
+      addTurn("system", "mic error: " + e.error, "system");
+    };
+    recognizer.onresult = function (e) {
+      var said = e.results[0][0].transcript;
+      send(said);
+    };
+
+    $("mic").addEventListener("click", function () {
+      if (listening) { recognizer.stop(); return; }
+      // Stop the agent talking before we listen, or the mic hears the agent.
+      // A real telephony stack handles this properly (barge-in, echo
+      // cancellation); this is the crude browser equivalent.
+      if ("speechSynthesis" in window) { window.speechSynthesis.cancel(); }
+      recognizer.lang = speechLang();
+      try { recognizer.start(); } catch (err) { /* already started */ }
+    });
+  }
+
+  // ---------- panels ----------
+
+  function renderTrace(trace) {
+    var box = $("trace");
+    box.innerHTML = "";
+    if (!trace || !trace.length) {
+      box.innerHTML = '<div class="empty">No tool was called this turn.</div>';
+      return;
+    }
+    trace.forEach(function (t) {
+      var ok = t.result && t.result.ok;
+      var div = document.createElement("div");
+      div.className = "call";
+      var head = document.createElement("div");
+      head.innerHTML = '<span class="name">' + t.tool + "</span> " +
+        '<span class="' + (ok ? "ok" : "no") + '">' + (ok ? "ok" : "refused") + "</span>";
+      var pre = document.createElement("pre");
+      pre.textContent = JSON.stringify(t.arguments) + "\n→ " +
+        JSON.stringify(t.result, null, 1);
+      div.appendChild(head);
+      div.appendChild(pre);
+      box.appendChild(div);
+    });
+  }
+
+  function refreshCalendar() {
+    fetch("/api/bookings").then(function (r) { return r.json(); }).then(function (d) {
+      var cal = $("calendar");
+      if (!d.bookings.length) {
+        cal.innerHTML = '<div class="empty">No bookings yet.</div>';
+      } else {
+        var rows = d.bookings.map(function (b) {
+          var cls = b.status === "cancelled" ? ' class="cancelled"' : "";
+          return "<tr><td" + cls + ">" + b.slot_date + " " + b.slot_time +
+            "</td><td" + cls + ">" + esc(b.name) + "</td><td" + cls + ">" +
+            esc(b.service_name) + "</td><td" + cls + ">" + b.ref + "</td></tr>";
+        }).join("");
+        cal.innerHTML = "<table><thead><tr><th>When</th><th>Who</th>" +
+          "<th>Service</th><th>Ref</th></tr></thead><tbody>" + rows + "</tbody></table>";
+      }
+      var msg = $("messages");
+      if (!d.messages.length) {
+        msg.innerHTML = '<div class="empty">None.</div>';
+      } else {
+        msg.innerHTML = d.messages.map(function (m) {
+          return '<div class="call"><div><span class="name">' + esc(m.name) +
+            "</span> " + esc(m.phone) + '</div><pre>' + esc(m.reason) + "</pre></div>";
+        }).join("");
+      }
+    });
+  }
+
+  function esc(s) {
+    var d = document.createElement("div");
+    d.textContent = s == null ? "" : String(s);
+    return d.innerHTML;
+  }
+
+  // ---------- turn ----------
+
+  function send(text) {
+    text = (text || "").trim();
+    if (!text || busy) { return; }
+    busy = true;
+    $("send").disabled = true;
+    addTurn("caller", text);
+    $("text").value = "";
+    var pending = addTurn("agent", "…");
+
+    fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session: SESSION, message: text })
+    }).then(function (r) {
+      return r.json().then(function (d) { return { status: r.status, data: d }; });
+    }).then(function (res) {
+      var d = res.data;
+      if (res.status !== 200) {
+        pending.remove();
+        addTurn("system", "Model call failed: " + (d.error || res.status) +
+          " — nothing was generated in its place.", "error");
+      } else {
+        pending.remove();
+        var el = addTurn(state.mode === "scripted" ? "tools (no model)" : "agent",
+                         d.reply);
+        if (state.mode === "llm") { speak(d.reply); }
+        else { el.firstChild.nextSibling.style.fontFamily = "ui-monospace, Menlo, monospace"; }
+      }
+      renderTrace(d.trace);
+      refreshCalendar();
+    }).catch(function (e) {
+      pending.remove();
+      addTurn("system", "Request failed: " + e, "error");
+    }).then(function () {
+      busy = false;
+      $("send").disabled = false;
+      $("text").focus();
+    });
+  }
+
+  $("composer").addEventListener("submit", function (e) {
+    e.preventDefault();
+    send($("text").value);
+  });
+
+  $("reset").addEventListener("click", function () {
+    fetch("/api/reset", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session: SESSION })
+    }).then(function () {
+      transcript.innerHTML = "";
+      renderTrace([]);
+      boot(true);
+    });
+  });
+
+  // ---------- boot ----------
+
+  function boot(again) {
+    fetch("/api/state").then(function (r) { return r.json(); }).then(function (d) {
+      state = d;
+      $("biz").textContent = d.business.name +
+        (d.business.fictional ? " — fictional sample business" : "");
+      $("sub").textContent = d.business.address + " · " + d.business.timezone +
+        " · re-skin by editing business.json";
+
+      var banner = $("mode-banner");
+      if (d.mode === "llm") {
+        banner.className = "banner llm";
+        banner.innerHTML = "<strong>LLM mode.</strong> " + d.model +
+          " is running with real function-calling against the SQLite calendar.";
+        addTurn("agent", d.greeting, "agent");
+        if (!again) { /* do not auto-speak before a user gesture */ }
+      } else {
+        banner.className = "banner scripted";
+        banner.innerHTML = "<strong>Scripted mode — no GEMINI_API_KEY set, " +
+          "so no model is running.</strong> Nothing on this page is generated. " +
+          "The same booking tools are exposed through a deterministic command " +
+          "parser — type <code>help</code>. Set GEMINI_API_KEY and restart for " +
+          "the conversational path.";
+        addTurn("system", d.scripted_help, "system");
+      }
+      refreshCalendar();
+    });
+  }
+
+  setupMic();
+  boot(false);
+})();
+</script>
+</body>
+</html>

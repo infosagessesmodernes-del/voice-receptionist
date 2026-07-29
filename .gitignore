@@ -1,0 +1,16 @@
+# the demo database is generated on first run
+*.db
+*.db-journal
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# secrets — GEMINI_API_KEY lives in the environment, never in the repo
+.env
+*.local
+
+# os
+.DS_Store

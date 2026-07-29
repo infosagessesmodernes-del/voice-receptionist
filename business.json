@@ -1,0 +1,73 @@
+{
+  "_comment": "FICTIONAL SAMPLE BUSINESS. This is the only file you need to edit to re-skin the demo for another business. No code changes required.",
+  "name": "Northgate Wellness Clinic",
+  "fictional": true,
+  "agent_name": "Robin",
+  "timezone": "Europe/Paris",
+  "speech_lang": "en-US",
+  "_speech_lang_note": "BCP-47 tag for the browser mic and voice, e.g. fr-FR. Demo-layer only; in production this is a Vapi/Retell voice setting.",
+  "address": "14 Rue des Lilas, 75011 Paris",
+  "phone": "+33 1 23 45 67 89",
+  "email": "hello@northgate-wellness.example",
+  "language_note": "Answer in the language the caller uses.",
+  "opening_hours": {
+    "monday": ["09:00", "18:00"],
+    "tuesday": ["09:00", "18:00"],
+    "wednesday": ["09:00", "18:00"],
+    "thursday": ["09:00", "18:00"],
+    "friday": ["09:00", "17:00"],
+    "saturday": ["10:00", "14:00"],
+    "sunday": null
+  },
+  "slot_minutes": 30,
+  "booking_horizon_days": 14,
+  "services": [
+    {
+      "id": "consult",
+      "name": "Initial consultation",
+      "duration_min": 30,
+      "price": "60 EUR",
+      "description": "First visit. Intake and assessment."
+    },
+    {
+      "id": "followup",
+      "name": "Follow-up visit",
+      "duration_min": 30,
+      "price": "45 EUR",
+      "description": "For existing patients."
+    },
+    {
+      "id": "physio",
+      "name": "Physiotherapy session",
+      "duration_min": 60,
+      "price": "80 EUR",
+      "description": "Hands-on session with a physiotherapist."
+    },
+    {
+      "id": "massage",
+      "name": "Therapeutic massage",
+      "duration_min": 60,
+      "price": "75 EUR",
+      "description": "Deep tissue or relaxation."
+    }
+  ],
+  "faq": [
+    {
+      "q": "Do you take insurance?",
+      "a": "We issue a receipt you can submit to your mutuelle. We do not bill insurers directly."
+    },
+    {
+      "q": "Is there parking?",
+      "a": "Street parking only. The Voltaire metro stop is a 3 minute walk."
+    },
+    {
+      "q": "What is the cancellation policy?",
+      "a": "Cancel or reschedule at least 24 hours ahead, otherwise the session is charged in full."
+    },
+    {
+      "q": "Do you see children?",
+      "a": "Yes, from age 6 upwards for physiotherapy."
+    }
+  ],
+  "escalation_note": "If you cannot answer, or the caller asks for medical advice, a refund, or a complaint, take a message instead of guessing."
+}
